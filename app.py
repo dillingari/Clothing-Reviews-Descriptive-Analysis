@@ -17,8 +17,16 @@ st.caption('Arianna Dilling · Descriptive analytics · Customer-experience revi
 st.info('Scope: reviews of women’s clothing from one anonymous retailer. These voluntary reviews do not represent all customers or retailers. No dates are available, so time trends cannot be assessed.')
 st.caption('Fair comparisons: rates appear with review counts and approximate 95% Wilson intervals. Trend has 119 baseline reviews and lower precision than larger departments. Intervals assume independent reviews and do not correct selection bias or repeated-product dependence. Sorted rates are not proof of a definitive ranking.')
 def reset():
-    for k in ['departments','classes','ages','scenario','minimum','history','context_hash']: st.session_state.pop(k,None)
+    # Assign every widget's default explicitly so browser values cannot restore
+    # a previously empty selection on the following rerun.
+    st.session_state['departments']=sorted(data['Department Name'].unique().tolist())
+    st.session_state['classes']=sorted(data['Class Name'].unique().tolist())
+    st.session_state['ages']=list(AGE_ORDER)
+    st.session_state['scenario']='Baseline'
+    st.session_state['minimum']=30
     st.session_state['level']='Department'
+    st.session_state['history']=[]
+    st.session_state.pop('context_hash',None)
 st.sidebar.button('Reset filters',on_click=reset)
 level=st.sidebar.radio('Comparison level',['Department','Class'],key='level')
 departments=st.sidebar.multiselect('Departments',sorted(data['Department Name'].unique()),default=sorted(data['Department Name'].unique()),key='departments')
@@ -90,8 +98,8 @@ with tabs[4]:
     st.write('Uncertainty method: NIST/SEMATECH e-Handbook, section 7.2.4.1. https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm')
 with tabs[5]:
     st.write('Ask about the current selection. Python supplies computed results. AI explanations may still misattribute facts; verify them against the tables. Chat resets whenever filters change.')
-    try:key=st.secrets.get('GROQ_API_KEY','') or os.environ.get('GROQ_API_KEY','');model=st.secrets.get('GROQ_MODEL','llama-3.3-70b-versatile')
-    except Exception:key=os.environ.get('GROQ_API_KEY','');model=os.environ.get('GROQ_MODEL','llama-3.3-70b-versatile')
+    try:key=st.secrets.get('GROQ_API_KEY','') or os.environ.get('GROQ_API_KEY','');model=st.secrets.get('GROQ_MODEL','openai/gpt-oss-20b')
+    except Exception:key=os.environ.get('GROQ_API_KEY','');model=os.environ.get('GROQ_MODEL','openai/gpt-oss-20b')
     key=str(key).strip();model=str(model).strip()
     if not key:st.info('Chatbot not connected. Add GROQ_API_KEY in Streamlit Secrets. All descriptive analysis remains available.')
     st.caption('Configured model: '+model)
