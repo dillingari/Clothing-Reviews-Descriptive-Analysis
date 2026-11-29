@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from additional_application_files.analytics import AGE_ORDER,SCENARIOS,validate,scenario,select,summarize,sensitivity,evidence
-from additional_application_files.chatbot import explain
+from additional_application_files.chatbot import explain,describe_error
 ROOT=Path(__file__).resolve().parent
 st.set_page_config(page_title='Clothing review priorities | Arianna Dilling',layout='wide')
 @st.cache_data
@@ -92,7 +92,16 @@ with tabs[5]:
     st.write('Ask about the current selection. Python supplies computed results. AI explanations may still misattribute facts; verify them against the tables. Chat resets whenever filters change.')
     try:key=st.secrets.get('GROQ_API_KEY','') or os.environ.get('GROQ_API_KEY','');model=st.secrets.get('GROQ_MODEL','llama-3.3-70b-versatile')
     except Exception:key=os.environ.get('GROQ_API_KEY','');model=os.environ.get('GROQ_MODEL','llama-3.3-70b-versatile')
+    key=str(key).strip();model=str(model).strip()
     if not key:st.info('Chatbot not connected. Add GROQ_API_KEY in Streamlit Secrets. All descriptive analysis remains available.')
+    st.caption('Configured model: '+model)
+    if st.button('Test Groq connection',disabled=not bool(key)):
+        try:
+            from groq import Groq
+            Groq(api_key=key,timeout=15,max_retries=0).chat.completions.create(model=model,messages=[{'role':'user','content':'Reply OK.'}],max_completion_tokens=8,temperature=0)
+            st.success('Groq accepted the key and model. If a full question fails, check request size and rate limits.')
+        except Exception as error:
+            st.error(describe_error(error))
     if st.button('Clear conversation'):st.session_state['history']=[]
     for item in st.session_state.get('history',[]):
         with st.chat_message(item['role']):st.write(item['content'])
@@ -103,7 +112,7 @@ with tabs[5]:
         try:
             from groq import Groq
             answer=explain(Groq(api_key=key,timeout=25,max_retries=1),model,context,q)
-        except Exception:
-            answer='The AI service is unavailable or the request could not be completed. Please use the verified charts and tables, and try again later.'
+        except Exception as error:
+            answer=describe_error(error)
         st.session_state['history'].append({'role':'assistant','content':answer})
         with st.chat_message('assistant'):st.write(answer)
